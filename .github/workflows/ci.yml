@@ -1,0 +1,65 @@
+name: Pipeline DevSecOps EPF
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  security-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20.x
+          cache: 'npm'
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      # --- TP Part 3 : Automatiser la détection (SCA) ---
+      - name: SCA - Audit des dépendances (npm audit)
+        run: npm audit --audit-level=high
+
+      # --- TP Part 4 : Automatiser la détection (SAST) ---
+      - name: SAST - Scan du code source (Semgrep)
+        uses: semgrep/semgrep-action@v1
+        with:
+          config: p/javascript
+
+      - name: Linter (Qualité du code)
+        run: npm run lint
+
+      - name: Tests unitaires (Logique métier)
+        run: npm test
+
+      # # --- NOTIFICATION EN CAS D'ÉCHEC ---
+      # - name: Notification d'échec (Discord)
+      #   if: failure()
+      #   run: |
+      #     # --- TP Part 5 : La Boucle de Rétroaction (Feedback) ---
+      #     echo "### ❌ Échec de la Pipeline de Sécurité" >> $GITHUB_STEP_SUMMARY
+          
+      #     # Envoi d'un Webhook Discord
+      #     # Les étudiants doivent créer un Webhook dans Discord et l'ajouter en secret : DISCORD_WEBHOOK
+      #     curl -H "Content-Type: application/json" \
+      #          -X POST \
+      #          -d "{\"content\": \"Ça marche pas !\"}" \
+      #          ${{ secrets.DISCORD_WEBHOOK }}
+
+  deploy:
+    needs: security-and-build
+    runs-on: ubuntu-latest  
+    if: github.ref == 'refs/heads/main' # On ne déploie que depuis la branche main
+
+    steps:
+      - uses: ttskch/render-deploy@v1.0.0
+        with:
+          # On utilise maintenant le Secret pour la sécurité
+          api-key: ${{ secrets.RENDER_API_KEY }}
+          service-id: srv-d5pi8d1r0fns73f28f9g
